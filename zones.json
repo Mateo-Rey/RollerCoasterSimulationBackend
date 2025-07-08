@@ -3,24 +3,30 @@
     "zoneId": "1",
     "zoneName": "Thunder Coaster",
     "rideCapacity": 8,
-    "guestCount": 0,
-    "queueCapacity": 40,
-    "isRunning": false
+    "queueCount": 0,
+    "rideCount": 0,
+    "queueCapacity": 4,
+    "isRunning": false,
+    "rideTime": 5
   },
   {
     "zoneId": "2",
     "zoneName": "Splash Rapids",
     "rideCapacity": 6,
-    "guestCount": 0,
-    "queueCapacity": 30,
-    "isRunning": true
+    "rideCount": 0,
+    "queueCount": 0,
+    "queueCapacity": 5,
+    "isRunning": false,
+    "rideTime": 10
   },
   {
     "zoneId": "3",
     "zoneName": "Sky Drop",
     "rideCapacity": 5,
-    "guestCount": 0,
-    "queueCapacity": 25,
-    "isRunning": true
+    "queueCount": 0,
+    "rideCount": 0,
+    "queueCapacity": 4,
+    "isRunning": false,
+    "rideTime": 20
   }
 ]
