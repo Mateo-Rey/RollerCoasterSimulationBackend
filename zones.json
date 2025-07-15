@@ -17,16 +17,7 @@
     "queueCount": 0,
     "queueCapacity": 5,
     "isRunning": false,
-    "rideTime": 10
-  },
-  {
-    "zoneId": "3",
-    "zoneName": "Sky Drop",
-    "rideCapacity": 5,
-    "queueCount": 0,
-    "rideCount": 0,
-    "queueCapacity": 4,
-    "isRunning": false,
-    "rideTime": 20
+    "rideTime": 40
   }
+  
 ]

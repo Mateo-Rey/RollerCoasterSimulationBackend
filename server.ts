@@ -7,21 +7,23 @@ import { addGuest } from "./utils";
 const PORT = 8080;
 
 // Broadcast helper
-function broadcast(data: any) {
-  const message = JSON.stringify(data);
+function broadcast(Data: any, filterFn?: (ws: WebSocket) => boolean) {
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
+      if (!filterFn || filterFn(client)) {
+        client.send(JSON.stringify(Data));
+      }
     }
   }
 }
 let balance = 100;
+let guestCounter = 0;
 // Create WebSocket server
 const wss = new WebSocketServer({ port: PORT });
 const guests = new Map<string, Guest>();
 const zones = new Map<string, Zone>();
 
-//Use fs to get the zone path and read/parse the json data into an array
+//Use fs to get the zone path and read/parse the json Data into an array
 const zonesPath = path.join(__dirname, "zones.json");
 const zonesData = fs.readFileSync(zonesPath, "utf-8");
 const zonesArray: Zone[] = JSON.parse(zonesData);
@@ -32,20 +34,33 @@ for (const zone of zonesArray) {
 }
 //Add guest every second
 setInterval(() => {
-  const zoneId = addGuest(zones, guests);
-  if (zoneId == "Full") {
+  if (wss.clients.size === 0) return;
+  const result = addGuest(zones, guests);
+  if (result) {
+    guestCounter++;
+    const { guestId, zoneId } = result;
     broadcast({
-      eventType: "zoneStatus",
-      eventTimestamp: String(new Date()),
-      source: "TS_WSS",
-      data: "All zones full",
+      EventType: "zoneStatus",
+      EventTimestamp: String(new Date()),
+      Source: { ClientType: "TS_WSS" },
+      Data: {
+        zoneId: zoneId,
+        queueCount: zones.get(zoneId)?.queueCount,
+      },
     });
+    broadcast({
+      EventType: "guestData",
+      EventTimestamp: String(new Date()),
+      Source: { ClientType: "TS_WSS" },
+      Data: { [guestId]: zoneId + "," + (guestCounter - 1) },
+    });
+    console.log({ [guestId]: zoneId + "," + (guestCounter - 1) });
   } else {
     broadcast({
-      eventType: "zoneStatus",
-      eventTimestamp: String(new Date()),
-      source: "TS_WSS",
-      data: { zoneId: zoneId, queueCount: zones.get(zoneId)?.queueCount },
+      EventType: "zoneStatus",
+      EventTimestamp: String(new Date()),
+      Source: { ClientType: "TS_WSS" },
+      Data: { data: "All zones full" },
     });
   }
 
@@ -58,27 +73,34 @@ setInterval(() => {
         if (z) {
           z.queueCount = Math.max(0, z.queueCount - 1); // Decrement queue only
         }
+        broadcast({
+          EventType: "removeGuest",
+          EventTimestamp: String(new Date()),
+          Source: { ClientType: "TS_WSS" },
+          data: { guestId: g.id },
+        });
         guests.delete(key);
         balance -= 5;
       }
     });
   }
-
-  broadcast({
-    eventType: "parkData",
-    eventTimestamp: String(new Date()),
-    source: "TS_WSS",
-    data: {
-      zones: Object.fromEntries(zones),
-      guests: Object.fromEntries(guests),
+  broadcast(
+    {
+      EventType: "parkData",
+      EventTimestamp: String(new Date()),
+      Source: { ClientType: "TS_WSS" },
+      data: {
+        zones: Object.fromEntries(zones),
+        guests: Object.fromEntries(guests),
+      },
     },
-  });
-  console.log(guests.size);
+    (ws) => (ws as any).clientType == "react"
+  );
 }, 1000);
 //Websocket connection
 wss.on("connection", (ws: WebSocket) => {
   console.log("Client connected");
-
+  (ws as any).clientType = "unknown";
   ws.on("message", (data) => {
     try {
       // Convert buffer to string
@@ -86,8 +108,8 @@ wss.on("connection", (ws: WebSocket) => {
 
       // Parse JSON
       const message = JSON.parse(messageStr);
-      switch (message.eventType) {
-        case "addToRide":
+      switch (message.EventType) {
+        case "addToRide": {
           const guestIDs = message.data as string[];
           if (!Array.isArray(guestIDs) || guestIDs.length === 0) {
             console.log("No guest IDs provided for addToRide");
@@ -114,9 +136,9 @@ wss.on("connection", (ws: WebSocket) => {
 
             if (guestsToAdd.length < zoneGuests.length) {
               broadcast({
-                eventType: "addToRideError",
-                eventTimestamp: String(new Date()),
-                source: "TS_WSS",
+                EventType: "addToRideError",
+                EventTimestamp: String(new Date()),
+                Source: { ClientType: "TS_WSS" },
                 data: `Only ${availableSlots} guests could be added to zone ${zone.zoneName}`,
               });
             }
@@ -132,28 +154,30 @@ wss.on("connection", (ws: WebSocket) => {
           }
 
           break;
+        }
 
         case "startRide": {
           const z = zones.get(message.data);
           if (z) {
             z.isRunning = true;
             broadcast({
-              eventType: "rideRunning",
-              eventTimestamp: String(new Date()),
-              source: "TS_WSS",
-              data: { zoneId: z.zoneId, durationSeconds: z.rideTime },
+              EventType: "rideRunning",
+              EventTimestamp: String(new Date()),
+              Source: { ClientType: "TS_WSS" },
+              data: {
+                zoneId: z.zoneId,
+                durationSeconds: z.rideTime,
+              },
             });
-
-            break;
           } else {
-            console.warn(`NO ZONE WITH ID OF ${message.data}`);
-            break;
+            console.warn(`NO ZONE WITH ID OF ${message.Data}`);
           }
+          break;
         }
         case "rideEnded": {
-          const z = zones.get(message.data);
+          const z = zones.get(message.Data);
           if (!z) {
-            return;
+            break;
           }
           z.isRunning = false;
           z.rideCount = 0;
@@ -162,6 +186,56 @@ wss.on("connection", (ws: WebSocket) => {
               guests.delete(key);
             }
           });
+          break;
+        }
+
+        case "identify": {
+          const clientType = message.Data.client;
+          (ws as any).clientType = clientType;
+          console.log("Identified client as:", clientType);
+          break;
+        }
+
+        case "generateQueues": {
+          const zone1Pos = message.Data.queue1;
+          const zone2Pos = message.Data.queue2;
+          let zone1PosArr = [];
+          let zone2PosArr = [];
+          const z1 = zones.get("1");
+          const z2 = zones.get("2");
+          if (z1 && z2) {
+            for (let i = 0; i < z1.queueCapacity; i++) {
+              let pos: string[] = zone1Pos.split(" ");
+              pos[0] = "X=" + String(Number(pos[0].slice(2)) - 150 * i);
+              pos[1] = pos[1];
+              pos[2] = pos[2];
+              zone1PosArr.push(pos.join(","));
+            }
+            for (let i = 0; i < z2.queueCapacity; i++) {
+              let pos: string[] = zone2Pos.split(" ");
+              pos[0] = "X=" + String(Number(pos[0].slice(2)) - 150 * i);
+              pos[1] = pos[1];
+              pos[2] = pos[2];
+              zone2PosArr.push(pos.join(","));
+            }
+            broadcast({
+              EventType: "queueSlots",
+              EventTimestamp: String(new Date()),
+              Source: { ClientType: "TS_WSS" },
+              data: {
+                queue1: JSON.stringify(zone1PosArr),
+                queue2: JSON.stringify(zone2PosArr),
+              },
+            });
+            console.log({
+              queue1: JSON.stringify(zone1PosArr),
+              queue2: JSON.stringify(zone2PosArr),
+            });
+          } else {
+            console.log("ZONE 1 AND 2 NOT FOUND");
+          }
+
+          break;
         }
 
         default:
@@ -174,6 +248,7 @@ wss.on("connection", (ws: WebSocket) => {
 
   ws.on("close", () => {
     console.log("Client disconnected");
+    if (wss.clients.size === 0) guestCounter = 0;
   });
 });
 
