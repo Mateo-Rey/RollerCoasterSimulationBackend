@@ -20,7 +20,7 @@ export function addGuest(zones: Map<string, Zone>, guests: Map<string, Guest>) {
   }
 
   const uuid = uuidv4();
-  const frustrationDuration = Math.floor(Math.random() * (80 - 41)) + 40;
+  const frustrationDuration = Math.floor(Math.random() * (20-11)) + 10;
   const newGuest: Guest = {
     id: uuid,
     timeToFrustration: Date.now() + frustrationDuration * 1000,

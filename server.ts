@@ -34,7 +34,7 @@ for (const zone of zonesArray) {
 }
 //Add guest every second
 setInterval(() => {
-  if (wss.clients.size === 0) return;
+  if (wss.clients.size !== 2) return;
   const result = addGuest(zones, guests);
   if (result) {
     guestCounter++;
@@ -77,8 +77,9 @@ setInterval(() => {
           EventType: "removeGuest",
           EventTimestamp: String(new Date()),
           Source: { ClientType: "TS_WSS" },
-          data: { guestId: g.id },
+          Data: { guestId: g.id },
         });
+        console.log({ guestId: g.id });
         guests.delete(key);
         balance -= 5;
       }
@@ -89,7 +90,7 @@ setInterval(() => {
       EventType: "parkData",
       EventTimestamp: String(new Date()),
       Source: { ClientType: "TS_WSS" },
-      data: {
+      Data: {
         zones: Object.fromEntries(zones),
         guests: Object.fromEntries(guests),
       },
@@ -101,16 +102,22 @@ setInterval(() => {
 wss.on("connection", (ws: WebSocket) => {
   console.log("Client connected");
   (ws as any).clientType = "unknown";
-  ws.on("message", (data) => {
+  ws.on("message", (Data) => {
     try {
       // Convert buffer to string
-      const messageStr = data.toString();
+      const messageStr = Data.toString();
 
       // Parse JSON
       const message = JSON.parse(messageStr);
       switch (message.EventType) {
         case "addToRide": {
-          const guestIDs = message.data as string[];
+          broadcast({
+            EventType: "addToRide",
+            EventTimestamp: Date.now(),
+            Source: "REACT_UI",
+            Data: { guests: message.Data.guests },
+          }, (ws) => (ws as any).clientType == "unreal");
+          const guestIDs = JSON.parse(message.Data.guests) as string[];
           if (!Array.isArray(guestIDs) || guestIDs.length === 0) {
             console.log("No guest IDs provided for addToRide");
             break;
@@ -139,7 +146,7 @@ wss.on("connection", (ws: WebSocket) => {
                 EventType: "addToRideError",
                 EventTimestamp: String(new Date()),
                 Source: { ClientType: "TS_WSS" },
-                data: `Only ${availableSlots} guests could be added to zone ${zone.zoneName}`,
+                Data: `Only ${availableSlots} guests could be added to zone ${zone.zoneName}`,
               });
             }
 
@@ -157,14 +164,14 @@ wss.on("connection", (ws: WebSocket) => {
         }
 
         case "startRide": {
-          const z = zones.get(message.data);
+          const z = zones.get(message.Data);
           if (z) {
             z.isRunning = true;
             broadcast({
               EventType: "rideRunning",
               EventTimestamp: String(new Date()),
               Source: { ClientType: "TS_WSS" },
-              data: {
+              Data: {
                 zoneId: z.zoneId,
                 durationSeconds: z.rideTime,
               },
@@ -222,7 +229,7 @@ wss.on("connection", (ws: WebSocket) => {
               EventType: "queueSlots",
               EventTimestamp: String(new Date()),
               Source: { ClientType: "TS_WSS" },
-              data: {
+              Data: {
                 queue1: JSON.stringify(zone1PosArr),
                 queue2: JSON.stringify(zone2PosArr),
               },
@@ -248,7 +255,15 @@ wss.on("connection", (ws: WebSocket) => {
 
   ws.on("close", () => {
     console.log("Client disconnected");
-    if (wss.clients.size === 0) guestCounter = 0;
+    if (wss.clients.size !== 2) {
+      guestCounter = 0;
+      guests.clear();
+      for (const z of zones.values()) {
+        z.queueCount = 0;
+        z.rideCount = 0;
+        z.isRunning = false;
+      }
+    }
   });
 });
 
