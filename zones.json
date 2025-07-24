@@ -7,7 +7,8 @@
     "rideCount": 0,
     "queueCapacity": 4,
     "isRunning": false,
-    "rideTime": 5
+    "rideTime": 20,
+    "multiplier": 1
   },
   {
     "zoneId": "2",
@@ -17,7 +18,8 @@
     "queueCount": 0,
     "queueCapacity": 5,
     "isRunning": false,
-    "rideTime": 40
+    "rideTime": 20,
+    "multiplier": 1
   }
   
 ]

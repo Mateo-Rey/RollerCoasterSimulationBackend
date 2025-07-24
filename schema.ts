@@ -7,6 +7,7 @@ export interface Zone {
   isRunning: boolean;
   rideCount: number,
   rideTime: number;
+  multiplier: number;
 }
 
 export interface Guest {
@@ -14,6 +15,7 @@ export interface Guest {
   timeToFrustration: number;
   zoneId: string;
   inRide: boolean;
+  type: string;
 }
 
 export interface Message {

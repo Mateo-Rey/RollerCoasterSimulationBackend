@@ -14,18 +14,21 @@ function getRandomZone(zones: Map<string, Zone>): string {
 
 export function addGuest(zones: Map<string, Zone>, guests: Map<string, Guest>) {
   const zoneId = getRandomZone(zones);
-
+  const types = ["kid", "teen", "adult", "senior"]
+  const i = Math.floor(Math.random() * types.length)
+  const guestType = types[i]
   if (zoneId === "Full") {
     return undefined;
   }
 
   const uuid = uuidv4();
-  const frustrationDuration = Math.floor(Math.random() * (20-11)) + 10;
+  const frustrationDuration = Math.floor(Math.random() * (i*5)+5) + (i*5)+6;
   const newGuest: Guest = {
     id: uuid,
-    timeToFrustration: Date.now() + frustrationDuration * 1000,
+    timeToFrustration: frustrationDuration,
     zoneId: zoneId,
     inRide: false,
+    type: guestType
   };
 
   const zone = zones.get(zoneId);
