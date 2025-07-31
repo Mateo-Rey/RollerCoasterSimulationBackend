@@ -16,6 +16,7 @@ export interface Guest {
   zoneId: string;
   inRide: boolean;
   type: string;
+  ticketPrice: number;
 }
 
 export interface Message {

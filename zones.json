@@ -20,6 +20,17 @@
     "isRunning": false,
     "rideTime": 20,
     "multiplier": 1
+  },
+  {
+    "zoneId": "3",
+    "zoneName": "Turncoaster",
+    "rideCapacity": 10,
+    "rideCount": 0,
+    "queueCount": 0,
+    "queueCapacity": 8,
+    "isRunning": false,
+    "rideTime": 30,
+    "multiplier": 1
   }
   
 ]
